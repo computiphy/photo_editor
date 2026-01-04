@@ -280,16 +280,24 @@ export const CanvasView = () => {
 
         const frameIdsInState = new Set(spread.elements.map(e => e.id));
 
-        // 1. Remove orphaned frames/images/labels
-        canvas.getObjects().forEach(obj => {
-            const isManaged = (obj as any).isFrame || (obj as any).isLabel || obj.type === 'image';
-            if (!isManaged) return;
+        // CRITICAL: Only remove orphans if we have valid frame data
+        // During state transitions, spread.elements can be temporarily empty
+        // which would incorrectly remove all frames/images
+        if (spread.elements.length > 0) {
+            // 1. Remove orphaned frames/images/labels
+            canvas.getObjects().forEach(obj => {
+                const isManaged = (obj as any).isFrame || (obj as any).isLabel || obj.type === 'image';
+                if (!isManaged) return;
 
-            const frameId = (obj as any).id || (obj as any).parentFrameId;
-            if (!frameId || !frameIdsInState.has(frameId)) {
-                canvas.remove(obj);
-            }
-        });
+                const frameId = (obj as any).id || (obj as any).parentFrameId;
+                if (!frameId || !frameIdsInState.has(frameId)) {
+                    console.log('[ORPHAN REMOVAL] Removing:', obj.type, frameId);
+                    canvas.remove(obj);
+                }
+            });
+        } else {
+            console.warn('[ORPHAN CHECK] Skipping orphan removal - spread.elements is empty (likely state transition)');
+        }
 
         // 2. Add/Update frames and their content
         spread.elements.forEach((frameData: Frame) => {
